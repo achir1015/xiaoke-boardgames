@@ -97,3 +97,8 @@ html.narrow .btns button { font-size: 15px; padding: 9px 4px; white-space: nowra
 .about-icon { width: 84px; height: 84px; border-radius: 19px; }
 .about a { color: var(--gold); }
 .credit { color: var(--gold); }
+/* 使用條款 */
+.terms ol { margin: 8px 0; padding-left: 1.4em; line-height: 1.65; }
+.terms li { margin: 4px 0; }
+.terms .muted a { color: var(--gold); }
+.terms-need { color: #ff9b8a; font-weight: 700; }

@@ -63,6 +63,17 @@ for (const [name, dev] of Object.entries(DEVICES)) {
   try {
     await page.goto(`http://localhost:${PORT}/index.html`);
     await atSuite();
+    // 使用條款（準則 1.2）：第一次打開一定要先同意，寫明零容忍
+    await waitFor(() => document.querySelector('#termsModal'), null, 5000).catch(() => false);
+    check(`${name}：第一次打開就顯示使用條款（零容忍、檢舉、封鎖）`, await page.evaluate(() => { const t = document.querySelector('#termsModal'); return !!t && /零容忍/.test(t.textContent) && /⚑ 檢舉/.test(t.textContent) && /封鎖/.test(t.textContent); }));
+    await page.screenshot({ path: `e2e/out/suite-${name}-terms.png` });
+    await page.evaluate(() => [...document.querySelectorAll('#termsModal .modal-btns button')].find((b) => b.textContent === '不同意').click());
+    check(`${name}：按「不同意」不能進入`, await page.evaluate(() => !!document.querySelector('#termsModal .terms-need')));
+    await page.goto(`http://localhost:${PORT}/chess/index.html`);
+    await waitFor(() => !/\/chess\//.test(location.pathname) && document.querySelector('#termsModal'), null, 10000).catch(() => false);
+    check(`${name}：沒同意條款直接開遊戲會回到總選單`, await page.evaluate(() => !/\/chess\//.test(location.pathname) && !!document.querySelector('#termsModal')));
+    await page.evaluate(() => [...document.querySelectorAll('#termsModal .modal-btns button')].find((b) => b.textContent === '我同意').click());
+    check(`${name}：同意後記住（也算同意連線對戰須知）`, await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('xks.shared')); return !document.querySelector('#termsModal') && s.termsOK === 1 && s.netTermsOK === true; }));
     // 象棋、圍棋第一次要選頭像：測試先替它選好，省得對話框擋住
     await page.evaluate((pr) => {
       localStorage.setItem('xkc.settings', JSON.stringify({ profile: pr, music: { autoplay: false } }));
@@ -105,6 +116,36 @@ for (const [name, dev] of Object.entries(DEVICES)) {
       });
       check(`${name}：${id}「棋類大全」沒有蓋住標題、圖示或按鈕`, overlap.length === 0, overlap.join('|'));
       await page.screenshot({ path: `e2e/out/suite-${name}-${id}.png` });
+      // 逐則檢舉：模擬對手傳來一則訊息 → 旁邊有「⚑ 檢舉」→ 檢舉後隱藏、開回報頁（帶訊息）、記在本機
+      const rep = await page.evaluate(async (g) => {
+        const log = document.querySelector('#chatLog');
+        const m = document.createElement('div');
+        m.className = g === 'checkers' ? 'chat-msg' : 'chat-msg opp';
+        m.innerHTML = '<b>壞棋友</b><span>測試不當訊息</span>';
+        log.appendChild(m);
+        const mine = document.createElement('div');
+        mine.className = 'chat-msg me';
+        mine.innerHTML = '<b>我</b><span>你好</span>';
+        log.appendChild(mine);
+        for (let i = 0; i < 20 && !m.querySelector('.xks-flag'); i++) await new Promise((r) => setTimeout(r, 100));
+        const r = { flag: !!m.querySelector('.xks-flag'), mineFlag: !!mine.querySelector('.xks-flag') };
+        if (!r.flag) return r;
+        m.querySelector('.xks-flag').click();
+        const dlg = document.querySelector('.xks-dlg');
+        r.dialog = !!dlg && dlg.textContent.includes('測試不當訊息');
+        const chk = dlg && dlg.querySelector('input[type=checkbox]');
+        r.blockOption = !!chk;
+        if (chk) chk.checked = false;
+        [...dlg.querySelectorAll('button')].find((b) => b.textContent === '檢舉').click();
+        r.hidden = m.querySelector('span').textContent === '（此訊息已檢舉並隱藏）';
+        r.url = window.__opened.slice(-1)[0] || '';
+        r.saved = (JSON.parse(localStorage.getItem('xks.shared')).reports || []).some((x) => x.game === g && x.text === '測試不當訊息');
+        m.remove(); mine.remove();
+        return r;
+      }, id);
+      check(`${name}：${id} 對手訊息旁有「⚑ 檢舉」，自己的沒有`, rep.flag && !rep.mineFlag, JSON.stringify(rep));
+      check(`${name}：${id} 檢舉視窗顯示訊息、可同時封鎖`, rep.dialog && rep.blockOption, JSON.stringify(rep));
+      check(`${name}：${id} 檢舉後訊息隱藏、開回報頁帶訊息、記在本機`, rep.hidden && /xiaoke-boardgames\/support\.html\?game=/.test(rep.url) && /msg=/.test(rep.url) && rep.saved, JSON.stringify(rep));
       if (id === 'checkers') await page.evaluate(async () => { window.__xkc.settings = await window.xk.settings.set({ playerName: '阿德' }); });
       await page.click('#xksHome');
       await atSuite();

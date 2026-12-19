@@ -231,11 +231,44 @@
       h('p', { class: 'muted', text: '象棋 ' + ((gv.chess || {}).version || '') + '・跳棋 ' + ((gv.checkers || {}).version || '') + '・圍棋 ' + ((gv.go || {}).version || '') }),
       h('p', { text: '一個 App 收錄三種棋：和 AI 對賽（不用網路）、用房號邀請朋友連線對戰與語音聊天、AI 軍師解說、小柯機器人語音動畫教學。' }),
       h('p', { class: 'upd', text: ios && ios.store ? '新版本由 App Store 自動更新。' : '' }),
-      h('p', {}, [link('技術支援', SITE + 'support.html'), '　', link('隱私權政策', SITE + 'privacy.html')]),
+      h('p', {}, [link('技術支援與檢舉', SITE + 'support.html'), '　', link('使用條款', SITE + 'terms.html'), '　', link('隱私權政策', SITE + 'privacy.html')]),
       h('p', { text: '沒有廣告、不用註冊、不收集任何資料。' }),
       h('p', { class: 'credit', text: '系統開發：吳玉柱 先生 與 Claude AI Opus 5.5' }),
     ]);
     modal('關於', body, [{ label: '關閉', primary: true }]);
+  }
+
+  // ---------- 使用條款（App Store 準則 1.2：使用前同意，寫明對不當內容與濫用者零容忍） ----------
+  var TERMS_VER = 1;
+  function termsBody() {
+    var li = function (t) { return h('li', { text: t }); };
+    return h('div', { class: 'terms' }, [
+      h('p', { text: '使用小柯機器人棋類大全之前，請先閱讀並同意以下使用條款（也適用 Apple 標準使用者授權合約）。' }),
+      h('ol', {}, [
+        li('連線對戰時，您可以和輸入同一個房號的棋友用文字、語音聊天。'),
+        li('禁止騷擾、辱罵、威脅、色情、暴力、仇恨歧視、詐騙等不當內容。本 App 對不當內容與濫用的使用者零容忍。'),
+        li('聊天訊息會自動過濾不雅字詞。看到不當訊息，可以按訊息旁的「⚑ 檢舉」：訊息會立刻隱藏並回報開發者。'),
+        li('遇到濫用的棋友，可以按「🚫 封鎖並檢舉」：立即結束對局與語音通話，之後對方無法再和您連線。'),
+        li('開發者會在 24 小時內處理檢舉：確認後移除不當內容（加入過濾），並讓違規的使用者無法再使用連線功能。'),
+        li('和 AI 對賽、學下棋不需要網路，也不會傳出任何資料。'),
+      ]),
+      h('p', { class: 'muted' }, [h('a', { href: '#', on: { click: function (e) { e.preventDefault(); openUrl(SITE + 'terms.html'); } } }, ['完整使用條款']), '　',
+        h('a', { href: '#', on: { click: function (e) { e.preventDefault(); openUrl('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'); } } }, ['Apple 標準使用者授權合約'])]),
+    ]);
+  }
+  function ensureTerms() {
+    if ((shared().termsOK || 0) >= TERMS_VER) return;
+    var back = modal('使用條款', termsBody(), [
+      { label: '不同意', click: function () {
+        var p = back.querySelector('.terms-need');
+        if (!p) back.querySelector('.terms').appendChild(h('p', { class: 'terms-need', text: '需要同意使用條款才能使用本 App。' }));
+        return false;
+      } },
+      // 同意使用條款也就同意了各遊戲的「連線對戰須知」（同樣的規範），進遊戲不用再問一次
+      { label: '我同意', primary: true, click: function () { saveShared({ termsOK: TERMS_VER, termsDate: new Date().toISOString(), netTermsOK: true }); } },
+    ]);
+    back.id = 'termsModal';
+    back.addEventListener('click', function (e) { if (e.target === back) e.stopImmediatePropagation(); }, true);   // 點背景不能關掉
   }
 
   // ---------- 啟動 ----------
@@ -248,6 +281,7 @@
   $('#btnSettings').addEventListener('click', settings);
   $('#btnAbout').addEventListener('click', about);
   render();
+  ensureTerms();
   addEventListener('pageshow', function (e) { if (e.persisted) render(); });
-  window.__xks = { render: render, shared: shared, play: play };
+  window.__xks = { render: render, shared: shared, play: play, terms: ensureTerms };
 })();

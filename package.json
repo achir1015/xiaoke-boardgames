@@ -1,7 +1,7 @@
 {
   "name": "xiaoke-boardgames",
   "productName": "小柯機器人棋類大全",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "小柯機器人棋類大全：象棋、中國跳棋、圍棋，一個 App 全部玩（iPhone、iPad、Mac App Store 版）",
   "author": "吳玉柱",
@@ -16,5 +16,5 @@
   "devDependencies": {
     "playwright-core": "^1.48.0"
   },
-  "build": 10001
+  "build": 10101
 }
